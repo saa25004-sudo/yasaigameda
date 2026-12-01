@@ -323,7 +323,7 @@
                 cost: 10,
                 sellPrice: 22,
                 ecoPoint: 15,
-                growTime: 10 // 秒
+                growTime: 25 // 秒（ゆったり成長）
             },
             carrot: {
                 id: 'carrot',
@@ -334,7 +334,7 @@
                 cost: 15,
                 sellPrice: 32,
                 ecoPoint: 20,
-                growTime: 15
+                growTime: 35
             },
             eggplant: {
                 id: 'eggplant',
@@ -345,7 +345,7 @@
                 cost: 20,
                 sellPrice: 42,
                 ecoPoint: 28,
-                growTime: 18
+                growTime: 45
             },
             potato: {
                 id: 'potato',
@@ -356,7 +356,7 @@
                 cost: 25,
                 sellPrice: 52,
                 ecoPoint: 35,
-                growTime: 22
+                growTime: 55
             },
             cabbage: {
                 id: 'cabbage',
@@ -367,7 +367,7 @@
                 cost: 30,
                 sellPrice: 65,
                 ecoPoint: 45,
-                growTime: 25
+                growTime: 65
             },
             broccoli: {
                 id: 'broccoli',
@@ -378,7 +378,7 @@
                 cost: 35,
                 sellPrice: 75,
                 ecoPoint: 52,
-                growTime: 28
+                growTime: 75
             },
             corn: {
                 id: 'corn',
@@ -389,7 +389,7 @@
                 cost: 45,
                 sellPrice: 95,
                 ecoPoint: 70,
-                growTime: 35
+                growTime: 90
             },
             pumpkin: {
                 id: 'pumpkin',
@@ -400,7 +400,7 @@
                 cost: 60,
                 sellPrice: 130,
                 ecoPoint: 95,
-                growTime: 45
+                growTime: 110
             }
         };
 
@@ -411,10 +411,10 @@
             { id: 'shovel', name: '片付ける', icon: '🧹', cost: 0, desc: '枯れた作物を撤去' }
         ];
 
-        // 生存・病気バランス定数（秒）
-        const DRY_WARNING_SEC = 18;   // 乾燥注意になるまでの秒数
-        const WITHER_DEAD_SEC = 35;   // 水をあげずに枯れるまでの秒数
-        const SICK_DEAD_SEC = 25;     // 病気放置で枯れるまでの秒数
+        // 生存・病気バランス定数（秒：ゆったり遊べるように余裕を持たせた設定）
+        const DRY_WARNING_SEC = 45;   // 乾燥注意になるまでの秒数
+        const WITHER_DEAD_SEC = 90;   // 水をあげずに枯れるまでの秒数
+        const SICK_DEAD_SEC = 60;     // 病気放置で枯れるまでの秒数
 
         const QUESTS = [
             {
@@ -1099,8 +1099,8 @@
             // 6. 成長途中の場合：水やりをして枯れるのを防ぐ＆成長促進
             const secSinceWater = (now - (plot.lastWateredAt || plot.plantedAt)) / 1000;
             plot.lastWateredAt = now;
-            // 水やりボーナスで成長を2秒分早める
-            plot.plantedAt -= 2000;
+            // 水やりボーナスで成長を4秒分早める
+            plot.plantedAt -= 4000;
 
             if (secSinceWater >= DRY_WARNING_SEC) {
                 showToast(`危ないところでした！${crop.name}に水をあげて復活しました💧`, 'success');
@@ -1111,7 +1111,7 @@
             triggerAutoSave();
         }
 
-        // ランダム病気発生チェック
+        // ランダム病気発生チェック（発生頻度もマイルドに調整）
         function checkRandomDisease() {
             const now = Date.now();
             let infected = false;
@@ -1119,9 +1119,9 @@
                 if (plot && !plot.isDead && !plot.isSick) {
                     const crop = CROPS[plot.cropId];
                     const elapsedSec = (now - plot.plantedAt) / 1000;
-                    // 成長中（10%〜95%）の野菜に一定確率で病気発生
-                    if (elapsedSec > 3 && elapsedSec < crop.growTime * 0.95) {
-                        if (Math.random() < 0.04) {
+                    // 成長中（15%〜90%）の野菜に低確率で病気発生
+                    if (elapsedSec > 6 && elapsedSec < crop.growTime * 0.9) {
+                        if (Math.random() < 0.012) {
                             plot.isSick = true;
                             plot.sickAt = now;
                             infected = true;
