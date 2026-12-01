@@ -1,657 +1,214 @@
-<!DOCTYPE html>
-<html lang="ja">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ベジタブル・エコファーム | 農業＆フードロス削減ゲーム</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: Noto Sans JP -->
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
-    <!-- Font Awesome -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <style>
-        body {
-            font-family: 'Noto Sans JP', sans-serif;
-            background-color: #f0fdf4;
-            color: #1e293b;
-            user-select: none;
-            -webkit-tap-highlight-color: transparent;
-        }
-        .farm-plot {
-            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-            background-image: radial-gradient(#78350f 15%, transparent 16%), radial-gradient(#78350f 15%, transparent 16%);
-            background-size: 20px 20px;
-            background-position: 0 0, 10px 10px;
-        }
-        .farm-plot:active {
-            transform: scale(0.96);
-        }
-        @keyframes bounce-slow {
-            0%, 100% { transform: translateY(0); }
-            50% { transform: translateY(-6px); }
-        }
-        .animate-bounce-slow {
-            animation: bounce-slow 2s infinite;
-        }
-        @keyframes pop-in {
-            0% { transform: scale(0.8); opacity: 0; }
-            100% { transform: scale(1); opacity: 1; }
-        }
-        .animate-pop {
-            animation: pop-in 0.3s ease-out forwards;
-        }
-        /* カスタムスクロールバー */
-        ::-webkit-scrollbar {
-            width: 6px;
-        }
-        ::-webkit-scrollbar-track {
-            background: #f1f5f9;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #cbd5e1;
-            border-radius: 3px;
-        }
-    </style>
-</head>
-<body class="min-h-screen flex flex-col bg-gradient-to-b from-emerald-50 to-green-100">
-
-    <!-- カスタム通知トースト -->
-    <div id="toast-container" class="fixed top-4 right-4 left-4 sm:left-auto sm:w-80 z-50 flex flex-col gap-2 pointer-events-none"></div>
-
-    <!-- カスタムモーダル（alert/confirm代替） -->
-    <div id="custom-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl animate-pop">
-            <h3 id="modal-title" class="text-xl font-bold text-gray-800 mb-2">確認</h3>
-            <p id="modal-message" class="text-gray-600 mb-6 text-sm leading-relaxed"></p>
-            <div id="modal-input-container" class="mb-6 hidden">
-                <input type="text" id="modal-input" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="入力してください">
-            </div>
-            <div class="flex justify-end gap-3">
-                <button id="modal-cancel" class="px-4 py-2 rounded-xl text-gray-600 hover:bg-gray-100 font-medium transition">キャンセル</button>
-                <button id="modal-confirm" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-md transition">OK</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- ヘッダー -->
-    <header class="bg-white/90 backdrop-blur-md shadow-sm sticky top-0 z-30 border-b border-emerald-100">
-        <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
-            <div class="flex items-center gap-2">
-                <span class="text-2xl sm:text-3xl">🌱</span>
-                <div>
-                    <h1 class="font-black text-emerald-800 text-base sm:text-xl tracking-tight leading-none">ベジタブル・エコファーム</h1>
-                    <p class="text-[10px] sm:text-xs text-emerald-600 font-medium">育てて学ぼう！地産地消＆フードロス削減</p>
-                </div>
-            </div>
-            
-            <!-- ユーザー情報 / ログインボタン -->
-            <div id="auth-section" class="flex items-center gap-2">
-                <button id="login-btn" class="flex items-center gap-2 bg-white hover:bg-gray-50 text-gray-700 font-bold py-2 px-3 sm:px-4 rounded-xl border border-gray-300 shadow-sm text-xs sm:text-sm transition active:scale-95">
-                    <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google" class="w-4 h-4">
-                    <span>Googleでログイン</span>
-                </button>
-                <div id="user-profile" class="hidden flex items-center gap-2 sm:gap-3">
-                    <button id="edit-profile-btn" class="flex items-center gap-2 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-xl border border-emerald-200 transition text-left" title="農園名を変更">
-                        <img id="user-avatar" src="" alt="Avatar" class="w-6 h-6 sm:w-7 sm:h-7 rounded-full border border-emerald-400">
-                        <div class="max-w-[90px] sm:max-w-[140px] truncate">
-                            <p id="display-farm-name" class="text-xs sm:text-sm font-bold text-emerald-900 truncate">マイ農園</p>
-                        </div>
-                        <i class="fas fa-pen text-[10px] text-emerald-600"></i>
-                    </button>
-                    <button id="logout-btn" class="p-2 text-gray-400 hover:text-red-500 rounded-lg transition" title="ログアウト">
-                        <i class="fas fa-sign-out-alt"></i>
-                    </button>
-                </div>
-            </div>
-        </div>
-    </header>
-
-    <!-- メインコンテンツ -->
-    <main class="flex-grow max-w-4xl w-full mx-auto px-4 py-4 sm:py-6 flex flex-col gap-5">
-        
-        <!-- 未ログイン時の案内バナー -->
-        <div id="guest-banner" class="bg-amber-50 border-l-4 border-amber-500 p-4 rounded-r-xl shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-            <div class="flex items-start gap-3">
-                <i class="fas fa-exclamation-triangle text-amber-500 text-xl mt-0.5"></i>
-                <div>
-                    <h2 class="font-bold text-amber-900 text-sm">ゲストモードでプレイ中（データは保存されません）</h2>
-                    <p class="text-xs text-amber-800 mt-0.5">Googleアカウントでログインすると、農園のデータがクラウドに自動保存され、ランキングにも参加できます！</p>
-                </div>
-            </div>
-            <button id="banner-login-btn" class="shrink-0 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold py-2 px-4 rounded-xl shadow transition">
-                ログインして保存する
-            </button>
-        </div>
-
-        <!-- ステータスバー -->
-        <div class="grid grid-cols-3 gap-2 sm:gap-4">
-            <div class="bg-white p-3 sm:p-4 rounded-2xl shadow-sm border border-emerald-100 flex flex-col items-center justify-center">
-                <span class="text-[10px] sm:text-xs text-gray-500 font-bold mb-1">所持コイン</span>
-                <div class="flex items-center gap-1.5 text-amber-500 font-black text-lg sm:text-2xl">
-                    <i class="fas fa-coins"></i>
-                    <span id="stat-coins">100</span>
-                </div>
-            </div>
-            <div class="bg-white p-3 sm:p-4 rounded-2xl shadow-sm border border-emerald-100 flex flex-col items-center justify-center">
-                <span class="text-[10px] sm:text-xs text-gray-500 font-bold mb-1">エコポイント(スコア)</span>
-                <div class="flex items-center gap-1.5 text-emerald-600 font-black text-lg sm:text-2xl">
-                    <i class="fas fa-leaf"></i>
-                    <span id="stat-eco">0</span>
-                </div>
-            </div>
-            <div class="bg-white p-3 sm:p-4 rounded-2xl shadow-sm border border-emerald-100 flex flex-col items-center justify-center">
-                <span class="text-[10px] sm:text-xs text-gray-500 font-bold mb-1">収穫した野菜</span>
-                <div class="flex items-center gap-1.5 text-orange-500 font-black text-lg sm:text-2xl">
-                    <i class="fas fa-carrot"></i>
-                    <span id="stat-harvested">0</span>
-                </div>
-            </div>
-        </div>
-
-        <!-- ナビゲーションタブ（スマホ操作しやすい下部/上部切り替え） -->
-        <div class="flex bg-white p-1.5 rounded-2xl shadow-sm border border-emerald-100">
-            <button onclick="switchTab('farm')" id="tab-farm" class="flex-1 py-2.5 rounded-xl font-bold text-xs sm:text-sm bg-emerald-600 text-white shadow transition flex items-center justify-center gap-1.5">
-                <i class="fas fa-seedling"></i> 農園
-            </button>
-            <button onclick="switchTab('market')" id="tab-market" class="flex-1 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-gray-600 hover:bg-emerald-50 transition flex items-center justify-center gap-1.5">
-                <i class="fas fa-store"></i> 直売所・課題解決
-            </button>
-            <button onclick="switchTab('ranking')" id="tab-ranking" class="flex-1 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-gray-600 hover:bg-emerald-50 transition flex items-center justify-center gap-1.5">
-                <i class="fas fa-trophy"></i> ランキング
-            </button>
-            <button onclick="switchTab('settings')" id="tab-settings" class="flex-1 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-gray-600 hover:bg-emerald-50 transition flex items-center justify-center gap-1.5">
-                <i class="fas fa-cog"></i> データ管理
-            </button>
-        </div>
-
-        <!-- タブ1: 農園エリア -->
-        <section id="view-farm" class="flex flex-col gap-4 animate-pop">
+<!-- ... existing code ... -->
             <!-- 種の選択パレット -->
             <div class="bg-white p-3 sm:p-4 rounded-2xl shadow-sm border border-emerald-100">
                 <div class="flex items-center justify-between mb-2">
-                    <h2 class="text-xs sm:text-sm font-bold text-gray-700"><i class="fas fa-hand-pointer text-emerald-600 mr-1"></i> 植える種・アクションを選択</h2>
+                    <h2 class="text-xs sm:text-sm font-bold text-gray-700"><i class="fas fa-hand-pointer text-emerald-600 mr-1"></i> 植える種・ケア道具を選択</h2>
                     <span class="text-[11px] text-gray-400">畑をタップして操作</span>
+                </div>
+                <!-- ケア道具（水やり・薬剤・スコップ） -->
+                <div id="tool-selector" class="grid grid-cols-3 gap-2 mb-2.5 pb-2.5 border-b border-gray-100">
+                    <!-- JSで動的生成 -->
                 </div>
                 <div id="seed-selector" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     <!-- JSで動的生成 -->
                 </div>
             </div>
 
-            <!-- 3x3 農園グリッド -->
+            <!-- 4x4 農園グリッド -->
             <div class="bg-amber-900/10 p-3 sm:p-5 rounded-3xl border-2 border-amber-800/20 shadow-inner">
-                <div id="farm-grid" class="grid grid-cols-3 gap-2.5 sm:gap-4 max-w-md mx-auto">
-                    <!-- JSで9マスの畑を生成 -->
+                <div id="farm-grid" class="grid grid-cols-4 gap-2 sm:gap-3 max-w-lg mx-auto">
+                    <!-- JSで16マスの畑を生成 -->
                 </div>
             </div>
-
-            <!-- 豆知識ボックス（身近な生活・農業の課題解決） -->
-            <div class="bg-white p-4 rounded-2xl shadow-sm border border-emerald-100 flex items-start gap-3">
-                <div class="bg-emerald-100 text-emerald-700 p-2.5 rounded-xl shrink-0">
-                    <i class="fas fa-lightbulb text-lg"></i>
-                </div>
-                <div>
-                    <h3 class="text-xs font-bold text-emerald-800 mb-0.5">今日のエコ・農業豆知識</h3>
-                    <p id="daily-tip" class="text-xs sm:text-sm text-gray-600 leading-relaxed">
-                        形が不揃いな「規格外野菜」も栄養や味は同じ！積極的に選ぶことで農家の支援とフードロス削減につながります。
-                    </p>
-                </div>
-            </div>
-        </section>
-
-        <!-- タブ2: 直売所＆地域課題解決ミッション -->
-        <section id="view-market" class="hidden flex-col gap-4 animate-pop">
-            <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-emerald-100">
-                <h2 class="font-bold text-base sm:text-lg text-gray-800 mb-1 flex items-center gap-2">
-                    <i class="fas fa-hands-helping text-emerald-600"></i> 地域の課題解決リクエスト（出荷）
-                </h2>
-                <p class="text-xs text-gray-500 mb-4">収穫した野菜を地域の子ども食堂や直売所に出荷して、エコポイントとコインを獲得しよう！</p>
-                
-                <!-- 現在の野菜在庫 -->
-                <div class="bg-emerald-50 p-3 rounded-xl mb-4">
-                    <p class="text-xs font-bold text-emerald-800 mb-2">現在の収穫済み在庫：</p>
-                    <div id="inventory-list" class="flex flex-wrap gap-2">
-                        <!-- JSで生成 -->
-                    </div>
-                </div>
-
-                <!-- リクエスト一覧 -->
-                <div id="quest-list" class="flex flex-col gap-3">
-                    <!-- JSで生成 -->
-                </div>
-            </div>
-        </section>
-
-        <!-- タブ3: みんなの農園ランキング -->
-        <section id="view-ranking" class="hidden flex-col gap-4 animate-pop">
-            <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-emerald-100">
-                <div class="flex items-center justify-between mb-4">
-                    <div>
-                        <h2 class="font-bold text-base sm:text-lg text-gray-800 flex items-center gap-2">
-                            <i class="fas fa-crown text-amber-500"></i> エコファーマー・ランキング
-                        </h2>
-                        <p class="text-xs text-gray-500">クラウドに保存された全プレイヤーのエコポイント順位</p>
-                    </div>
-                    <button onclick="loadRanking()" class="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold py-2 px-3 rounded-xl transition">
-                        <i class="fas fa-sync-alt mr-1"></i> 更新
-                    </button>
-                </div>
-
-                <div id="ranking-list" class="flex flex-col gap-2">
-                    <div class="text-center py-8 text-gray-400 text-sm">
-                        <i class="fas fa-spinner fa-spin mr-2"></i> ランキングを読み込み中...
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- タブ4: データ管理（編集・削除・クラウド同期確認） -->
-        <section id="view-settings" class="hidden flex-col gap-4 animate-pop">
-            <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-emerald-100">
-                <h2 class="font-bold text-base sm:text-lg text-gray-800 mb-3 flex items-center gap-2">
-                    <i class="fas fa-database text-emerald-600"></i> クラウドデータ管理（編集・削除）
-                </h2>
-                
-                <div id="settings-logged-out" class="text-center py-6 bg-gray-50 rounded-xl">
-                    <p class="text-sm text-gray-600 mb-3">データ管理機能を利用するにはGoogleアカウントでログインしてください。</p>
-                    <button onclick="loginWithGoogle()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-5 rounded-xl text-sm shadow transition">
-                        Googleでログイン
-                    </button>
-                </div>
-
-                <div id="settings-logged-in" class="hidden flex-col gap-4">
-                    <div class="p-3.5 bg-emerald-50/70 rounded-xl border border-emerald-100 text-xs sm:text-sm space-y-1">
-                        <p><span class="font-bold text-gray-600">ステータス：</span> <span class="text-emerald-600 font-bold"><i class="fas fa-check-circle"></i> クラウド自動同期中</span></p>
-                        <p><span class="font-bold text-gray-600">ユーザーID：</span> <span id="settings-uid" class="font-mono text-xs text-gray-500 break-all"></span></p>
-                        <p><span class="font-bold text-gray-600">最終保存日時：</span> <span id="settings-updated" class="text-gray-700">-</span></p>
-                    </div>
-
-                    <!-- 農園名の編集 -->
-                    <div class="border-t border-gray-100 pt-4">
-                        <label class="block text-xs font-bold text-gray-700 mb-1.5">農園名（ランキング表示名）の編集</label>
-                        <div class="flex gap-2">
-                            <input type="text" id="settings-farm-input" class="flex-1 px-3 py-2 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="例：〇〇のオーガニック農園" maxlength="20">
-                            <button onclick="saveFarmNameFromSettings()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl text-sm shadow transition shrink-0">
-                                更新する
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- 農園のコメント・目標の編集 -->
-                    <div class="border-t border-gray-100 pt-4">
-                        <label class="block text-xs font-bold text-gray-700 mb-1.5">エコ活動一言メモ（ランキングに公開されます）</label>
-                        <div class="flex gap-2">
-                            <input type="text" id="settings-memo-input" class="flex-1 px-3 py-2 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="例：旬の野菜を食べてフードロスゼロ！">
-                            <button onclick="saveMemoFromSettings()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl text-sm shadow transition shrink-0">
-                                保存する
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- データの初期化・削除 -->
-                    <div class="border-t border-gray-100 pt-4 mt-2">
-                        <h3 class="text-xs font-bold text-red-600 mb-1">危険な操作（データの初期化・削除）</h3>
-                        <p class="text-xs text-gray-500 mb-3">クラウド上のセーブデータとランキング記録を完全に削除し、最初からやり直します。</p>
-                        <button onclick="confirmDeleteData()" class="w-full sm:w-auto bg-red-50 hover:bg-red-600 text-red-600 hover:text-white border border-red-200 font-bold py-2.5 px-4 rounded-xl text-xs transition flex items-center justify-center gap-2">
-                            <i class="fas fa-trash-alt"></i> クラウドデータを完全に削除する
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-    </main>
-
-    <!-- フッター -->
-    <footer class="text-center py-4 text-xs text-emerald-700/70">
-        <p>© 2026 ベジタブル・エコファーム | 農業と食の未来を考えるWebアプリ</p>
-    </footer>
-
-    <!-- Firebase SDK & アプリケーションロジック -->
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
-        // 提供されたFirebase設定
-        const firebaseConfig = {
-            apiKey: "AIzaSyA9XvRklMY6TEwmX3TnpA74DeqfVb1yOcg",
-            authDomain: "yasaigameda.firebaseapp.com",
-            projectId: "yasaigameda",
-            storageBucket: "yasaigameda.firebasestorage.app",
-            messagingSenderId: "32760197781",
-            appId: "1:32760197781:web:123a9b9039f775b0c0219c",
-            measurementId: "G-WVBH48RMDQ"
-        };
-
-        // Firebase初期化
-        const app = initializeApp(firebaseConfig);
-        const auth = getAuth(app);
-        const db = getFirestore(app);
-        const provider = new GoogleAuthProvider();
-
-        // アプリケーション識別子（Firestoreのコレクション階層用）
-        const APP_COLLECTION_ROOT = "yasaigameda_v1";
-
-        // 野菜マスターデータ
-        const CROPS = {
-            tomato: { id: 'tomato', name: 'トマト', icon: '🍅', seedIcon: '🌱', sproutIcon: '🌿', cost: 10, growTime: 10, sellPrice: 25, ecoPoint: 15, desc: 'リコピン豊富！旬の夏野菜' },
-            carrot: { id: 'carrot', name: 'ニンジン', icon: '🥕', seedIcon: '🌱', sproutIcon: '☘️', cost: 15, growTime: 15, sellPrice: 40, ecoPoint: 25, desc: '皮ごと食べると栄養満点＆ゴミ削減' },
-            cabbage: { id: 'cabbage', name: 'キャベツ', icon: '🥬', seedIcon: '🌱', sproutIcon: '🌿', cost: 25, growTime: 20, sellPrice: 65, ecoPoint: 40, desc: '芯まで美味しく食べてフードロス防止' },
-            corn: { id: 'corn', name: 'トウモロコシ', icon: '🌽', seedIcon: '🌱', sproutIcon: '🌾', cost: 40, growTime: 25, sellPrice: 110, ecoPoint: 70, desc: '地産地消で輸送エネルギー(フードマイレージ)削減' }
-        };
-
-        // 地域課題解決クエスト
-        const QUESTS = [
-            { id: 'q1', title: '子ども食堂へ新鮮トマトを寄付', desc: '地域の子どもたちに栄養満点の食事を届けよう！', req: { tomato: 2 }, rewardCoins: 40, rewardEco: 60 },
-            { id: 'q2', title: '規格外ニンジンのジュース加工支援', desc: '形が不揃いなニンジンを無駄なく活用しよう！', req: { carrot: 2 }, rewardCoins: 70, rewardEco: 90 },
-            { id: 'q3', title: '地元学校給食へ地産地消セット納品', desc: '輸送距離を減らしてCO2削減に貢献しよう！', req: { tomato: 1, carrot: 1, cabbage: 1 }, rewardCoins: 150, rewardEco: 200 },
-            { id: 'q4', title: '週末オーガニックマルシェ出店', desc: '採れたて野菜を地域住民に直接届けよう！', req: { cabbage: 2, corn: 1 }, rewardCoins: 250, rewardEco: 350 }
-        ];
-
-        // 豆知識リスト
-        const TIPS = [
-            "【フードマイレージ】地元の野菜を選ぶと、トラック輸送によるCO2排出量を大幅に減らせます。",
-            "【フードロス削減】日本では年間約472万トンもの食べられる食品が捨てられています。冷蔵庫の整理から始めよう！",
-            "【ベジブロス】野菜の皮やヘタを煮出すと、栄養たっぷりの美味しい野菜だし（ベジブロス）が作れます。",
-            "【旬の野菜】旬の時期に育った野菜は、ハウス栽培に比べてエネルギー消費が少なく、栄養価も高いです。",
-            "【コンポスト】生ごみを堆肥（コンポスト）にして畑に戻すことで、循環型農業が実現できます。"
-        ];
-
+<!-- ... existing code ... -->
         // ゲーム状態（デフォルト）
         function getDefaultState() {
             return {
                 farmName: "マイエコ農園",
                 memo: "美味しい野菜を育ててフードロス削減！",
-                coins: 100,
+                coins: 120,
                 ecoPoints: 0,
                 totalHarvested: 0,
-                inventory: { tomato: 0, carrot: 0, cabbage: 0, corn: 0 },
-                // 9マスの畑: null または { cropId, plantedAt, watered }
-                plots: Array(9).fill(null),
+                inventory: { tomato: 0, carrot: 0, cabbage: 0, corn: 0, eggplant: 0, potato: 0, broccoli: 0, pumpkin: 0 },
+                // 16マスの畑: null または { cropId, plantedAt, lastWateredAt, isSick, sickAt, isDead }
+                plots: Array(16).fill(null),
                 updatedAt: new Date().toISOString()
             };
         }
 
         let currentUser = null;
         let gameState = getDefaultState();
-        let selectedTool = 'tomato'; // 'tomato', 'carrot', 'cabbage', 'corn', 'water', 'harvest'
+        let selectedTool = 'water'; // 'water', 'medicine', 'shovel', または各cropId
         let saveTimeout = null;
 
-        // ==========================================
-        // UIヘルパー関数（トースト＆モーダル）
-        // ==========================================
-        window.showToast = function(message, type = 'info') {
-            const container = document.getElementById('toast-container');
-            const toast = document.createElement('div');
-            const colors = {
-                info: 'bg-gray-800 text-white',
-                success: 'bg-emerald-600 text-white',
-                warning: 'bg-amber-500 text-white',
-                error: 'bg-red-600 text-white'
-            };
-            const icons = {
-                info: 'fa-info-circle',
-                success: 'fa-check-circle',
-                warning: 'fa-exclamation-circle',
-                error: 'fa-times-circle'
-            };
-            toast.className = `${colors[type]} px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-bold flex items-center gap-2.5 animate-pop pointer-events-auto`;
-            toast.innerHTML = `<i class="fas ${icons[type]} text-base"></i><span>${message}</span>`;
-            container.appendChild(toast);
-            setTimeout(() => {
-                toast.style.opacity = '0';
-                toast.style.transition = 'opacity 0.3s';
-                setTimeout(() => toast.remove(), 300);
-            }, 3000);
-        };
+        // ケア道具定義
+        const CARE_TOOLS = [
+            { id: 'water', name: '水やり', icon: '💧', cost: 0, desc: '乾燥を防ぎ成長促進' },
+            { id: 'medicine', name: 'エコ薬剤散布', icon: '🧴', cost: 5, desc: '病気を治療して救う' },
+            { id: 'shovel', name: '片付ける', icon: '🧹', cost: 0, desc: '枯れた作物を撤去' }
+        ];
 
-        function showModal({ title, message, showInput = false, defaultValue = '', confirmText = 'OK', isDanger = false }) {
-            return new Promise((resolve) => {
-                const modal = document.getElementById('custom-modal');
-                const titleEl = document.getElementById('modal-title');
-                const msgEl = document.getElementById('modal-message');
-                const inputContainer = document.getElementById('modal-input-container');
-                const inputEl = document.getElementById('modal-input');
-                const cancelBtn = document.getElementById('modal-cancel');
-                const confirmBtn = document.getElementById('modal-confirm');
-
-                titleEl.textContent = title;
-                msgEl.textContent = message;
-                confirmBtn.textContent = confirmText;
-                confirmBtn.className = isDanger 
-                    ? 'px-5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold shadow-md transition'
-                    : 'px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-md transition';
-
-                if (showInput) {
-                    inputContainer.classList.remove('hidden');
-                    inputEl.value = defaultValue;
-                } else {
-                    inputContainer.classList.add('hidden');
-                }
-
-                modal.classList.remove('hidden');
-                modal.classList.add('flex');
-
-                const cleanup = () => {
-                    modal.classList.add('hidden');
-                    modal.classList.remove('flex');
-                    cancelBtn.onclick = null;
-                    confirmBtn.onclick = null;
-                };
-
-                cancelBtn.onclick = () => { cleanup(); resolve(null); };
-                confirmBtn.onclick = () => {
-                    const val = showInput ? inputEl.value.trim() : true;
-                    cleanup();
-                    resolve(val);
-                };
-            });
-        }
-
-        // ==========================================
-        // Firebase 認証＆Firestore データ同期
-        // ==========================================
-        window.loginWithGoogle = async function() {
-            try {
-                await signInWithPopup(auth, provider);
-                showToast('Googleアカウントでログインしました！', 'success');
-            } catch (error) {
-                console.error("Login Error:", error);
-                showToast('ログインに失敗しました: ' + error.message, 'error');
-            }
-        };
-
-        document.getElementById('login-btn').onclick = window.loginWithGoogle;
-        document.getElementById('banner-login-btn').onclick = window.loginWithGoogle;
-
-        document.getElementById('logout-btn').onclick = async () => {
-            const ok = await showModal({
-                title: 'ログアウト確認',
-                message: 'ログアウトしますか？（クラウドに保存されたデータは次回ログイン時に復元されます）',
-                confirmText: 'ログアウト'
-            });
-            if (ok) {
-                await signOut(auth);
-                showToast('ログアウトしました', 'info');
-            }
-        };
-
-        // 認証状態の監視
-        onAuthStateChanged(auth, async (user) => {
-            currentUser = user;
-            const loginBtn = document.getElementById('login-btn');
-            const userProfile = document.getElementById('user-profile');
-            const guestBanner = document.getElementById('guest-banner');
-            const settingsOut = document.getElementById('settings-logged-out');
-            const settingsIn = document.getElementById('settings-logged-in');
-
-            if (user) {
-                // ログイン時UI
-                loginBtn.classList.add('hidden');
-                userProfile.classList.remove('hidden');
-                guestBanner.classList.add('hidden');
-                settingsOut.classList.add('hidden');
-                settingsIn.classList.remove('hidden');
-
-                document.getElementById('user-avatar').src = user.photoURL || 'https://placehold.co/100x100/10b981/ffffff?text=Farm';
-                document.getElementById('settings-uid').textContent = user.uid;
-
-                // Firestoreからユーザーデータをロード
-                await loadUserDataFromCloud(user);
-            } else {
-                // 未ログイン時UI
-                loginBtn.classList.remove('hidden');
-                userProfile.classList.add('hidden');
-                guestBanner.classList.remove('hidden');
-                settingsOut.classList.remove('hidden');
-                settingsIn.classList.add('hidden');
-
-                gameState = getDefaultState();
-                updateAllUI();
-            }
-        });
-
-        // クラウドからデータ読み込み
-        async function loadUserDataFromCloud(user) {
-            try {
-                const userDocRef = doc(db, APP_COLLECTION_ROOT, 'users', 'profiles', user.uid);
-                const snap = await getDoc(userDocRef);
-
+        // 生存・病気バランス定数（秒）
+        const DRY_WARNING_SEC = 18;   // 乾燥注意になるまでの秒数
+        const WITHER_DEAD_SEC = 35;   // 水をあげずに枯れるまでの秒数
+        const SICK_DEAD_SEC = 25;     // 病気放置で枯れるまでの秒数
+<!-- ... existing code ... -->
                 if (snap.exists()) {
                     const data = snap.data();
-                    // デフォルト値とマージして安全に復元
+                    // 既存の9マスデータも16マスに拡張して互換性を維持
+                    let loadedPlots = Array(16).fill(null);
+                    if (Array.isArray(data.plots)) {
+                        for (let i = 0; i < Math.min(16, data.plots.length); i++) {
+                            if (data.plots[i]) {
+                                loadedPlots[i] = {
+                                    lastWateredAt: data.plots[i].plantedAt || Date.now(),
+                                    isSick: false,
+                                    sickAt: null,
+                                    isDead: false,
+                                    ...data.plots[i]
+                                };
+                            }
+                        }
+                    }
                     gameState = {
                         ...getDefaultState(),
                         ...data,
                         inventory: { ...getDefaultState().inventory, ...(data.inventory || {}) },
-                        plots: Array.isArray(data.plots) && data.plots.length === 9 ? data.plots : Array(9).fill(null)
+                        plots: loadedPlots
                     };
                     showToast('クラウドから農園データを復元しました！', 'success');
                 } else {
-                    // 初回ログイン時はGoogleの表示名をデフォルト農園名に設定して保存
-                    gameState = getDefaultState();
-                    gameState.farmName = (user.displayName ? user.displayName.slice(0, 12) : 'ゲスト') + 'の農園';
-                    await saveUserDataToCloud();
-                    showToast('新しいクラウド農園を作成しました！', 'success');
-                }
-                updateAllUI();
-            } catch (error) {
-                console.error("Load Error:", error);
-                showToast('データの読み込みに失敗しました。Firebaseのルール設定を確認してください。', 'error');
-            }
-        }
-
-        // クラウドへデータ保存（デバウンス処理付き）
-        function triggerAutoSave() {
-            if (!currentUser) return;
-            if (saveTimeout) clearTimeout(saveTimeout);
-            saveTimeout = setTimeout(() => {
-                saveUserDataToCloud();
-            }, 600);
-        }
-
-        async function saveUserDataToCloud() {
-            if (!currentUser) return;
-            try {
-                gameState.updatedAt = new Date().toISOString();
-                const userDocRef = doc(db, APP_COLLECTION_ROOT, 'users', 'profiles', currentUser.uid);
-                await setDoc(userDocRef, gameState);
-
-                // ランキング用の公開コレクションにも保存
-                const publicDocRef = doc(db, APP_COLLECTION_ROOT, 'public', 'rankings', currentUser.uid);
-                await setDoc(publicDocRef, {
-                    uid: currentUser.uid,
-                    farmName: gameState.farmName,
-                    memo: gameState.memo || '',
-                    ecoPoints: gameState.ecoPoints,
-                    totalHarvested: gameState.totalHarvested,
-                    photoURL: currentUser.photoURL || '',
-                    updatedAt: gameState.updatedAt
-                });
-
-                document.getElementById('settings-updated').textContent = new Date(gameState.updatedAt).toLocaleString('ja-JP');
-            } catch (error) {
-                console.error("Save Error:", error);
-            }
-        }
-
+<!-- ... existing code ... -->
         // ==========================================
         // 農園ゲームロジック
         // ==========================================
         function renderSeedSelector() {
+            // ケア道具パレット
+            const toolContainer = document.getElementById('tool-selector');
+            toolContainer.innerHTML = '';
+            CARE_TOOLS.forEach(tool => {
+                const isSelected = selectedTool === tool.id;
+                const btn = document.createElement('button');
+                btn.className = `p-2 rounded-xl border text-left transition flex items-center gap-2 ${
+                    isSelected 
+                    ? 'bg-sky-600 text-white border-sky-700 shadow-md ring-2 ring-sky-300' 
+                    : 'bg-sky-50/60 hover:bg-sky-100/70 text-gray-800 border-sky-200'
+                }`;
+                btn.onclick = () => {
+                    selectedTool = tool.id;
+                    renderSeedSelector();
+                };
+                btn.innerHTML = `
+                    <span class="text-xl sm:text-2xl">${tool.icon}</span>
+                    <div class="leading-tight min-w-0">
+                        <div class="font-bold text-[11px] sm:text-xs truncate">${tool.name}</div>
+                        <div class="text-[9px] sm:text-[10px] truncate ${isSelected ? 'text-sky-100' : 'text-sky-700 font-bold'}">
+                            ${tool.cost > 0 ? `<i class="fas fa-coins"></i> ${tool.cost}` : '無料'}
+                        </div>
+                    </div>
+                `;
+                toolContainer.appendChild(btn);
+            });
+
+            // 野菜の種パレット
             const container = document.getElementById('seed-selector');
             container.innerHTML = '';
 
             // 野菜の種ボタン
             Object.values(CROPS).forEach(crop => {
-                const isSelected = selectedTool === crop.id;
-                const btn = document.createElement('button');
-                btn.className = `p-2.5 rounded-xl border text-left transition flex items-center gap-2.5 ${
-                    isSelected 
-                    ? 'bg-emerald-600 text-white border-emerald-700 shadow-md ring-2 ring-emerald-300' 
-                    : 'bg-gray-50 hover:bg-emerald-50 text-gray-800 border-gray-200'
-                }`;
-                btn.onclick = () => {
-                    selectedTool = crop.id;
-                    renderSeedSelector();
-                };
-                btn.innerHTML = `
-                    <span class="text-2xl">${crop.icon}</span>
-                    <div class="leading-tight">
-                        <div class="font-bold text-xs">${crop.name}</div>
-                        <div class="text-[10px] ${isSelected ? 'text-emerald-100' : 'text-amber-600 font-bold'}">
-                            <i class="fas fa-coins"></i> ${crop.cost} / ${crop.growTime}秒
-                        </div>
-                    </div>
-                `;
-                container.appendChild(btn);
-            });
-        }
-
-        // 畑の描画と成長計算
+<!-- ... existing code ... -->
+        // 畑の描画と成長計算（水切れ枯死・病気判定を含む）
         function renderFarmGrid() {
             const grid = document.getElementById('farm-grid');
             grid.innerHTML = '';
             const now = Date.now();
+            let stateChanged = false;
 
             gameState.plots.forEach((plot, index) => {
                 const cell = document.createElement('button');
-                cell.className = 'farm-plot aspect-square rounded-2xl bg-amber-800/80 border-b-4 border-amber-950 shadow-md flex flex-col items-center justify-center relative overflow-hidden p-2';
                 
                 if (!plot) {
                     // 空き地
+                    cell.className = 'farm-plot aspect-square rounded-2xl bg-amber-800/80 border-b-4 border-amber-950 shadow-md flex flex-col items-center justify-center relative overflow-hidden p-1.5';
                     cell.innerHTML = `
-                        <span class="text-amber-200/40 text-xs font-bold">+ 植える</span>
+                        <span class="text-amber-200/40 text-[11px] font-bold">+ 植える</span>
                     `;
                 } else {
                     const crop = CROPS[plot.cropId];
-                    const speedMultiplier = plot.watered ? 1.5 : 1.0; // 水やりで1.5倍速
-                    const elapsedSec = ((now - plot.plantedAt) / 1000) * speedMultiplier;
+                    const lastWater = plot.lastWateredAt || plot.plantedAt;
+                    const secSinceWater = (now - lastWater) / 1000;
+                    const elapsedSec = (now - plot.plantedAt) / 1000;
                     const progress = Math.min(100, Math.floor((elapsedSec / crop.growTime) * 100));
-                    const isReady = progress >= 100;
+                    const isReady = !plot.isDead && !plot.isSick && progress >= 100;
 
-                    let displayIcon = crop.seedIcon;
-                    if (isReady) displayIcon = crop.icon;
-                    else if (progress >= 50) displayIcon = crop.sproutIcon;
+                    // 枯死判定（水切れまたは病気放置）
+                    if (!plot.isDead) {
+                        if (secSinceWater >= WITHER_DEAD_SEC) {
+                            plot.isDead = true;
+                            plot.deadReason = '水切れ';
+                            stateChanged = true;
+                        } else if (plot.isSick && plot.sickAt && ((now - plot.sickAt) / 1000) >= SICK_DEAD_SEC) {
+                            plot.isDead = true;
+                            plot.deadReason = '病気';
+                            stateChanged = true;
+                        }
+                    }
 
-                    cell.innerHTML = `
-                        ${plot.watered && !isReady ? '<span class="absolute top-1.5 right-1.5 text-xs text-sky-300" title="水やり済み(成長1.5倍)"><i class="fas fa-tint"></i></span>' : ''}
-                        <span class="text-3xl sm:text-4xl mb-1 ${isReady ? 'animate-bounce-slow drop-shadow-md' : ''}">${displayIcon}</span>
-                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isReady ? 'bg-amber-400 text-amber-950 shadow' : 'bg-black/40 text-white'}">
-                            ${isReady ? '収穫OK!' : `${progress}%`}
-                        </span>
-                        ${!isReady ? `
-                            <div class="w-4/5 h-1.5 bg-black/40 rounded-full mt-1 overflow-hidden">
-                                <div class="h-full bg-emerald-400 transition-all duration-300" style="width: ${progress}%"></div>
+                    // 枯れた状態
+                    if (plot.isDead) {
+                        cell.className = 'aspect-square rounded-2xl bg-stone-700 border-b-4 border-stone-900 shadow-md flex flex-col items-center justify-center relative overflow-hidden p-1.5';
+                        cell.innerHTML = `
+                            <span class="text-2xl sm:text-3xl mb-1 grayscale opacity-80">🥀</span>
+                            <span class="text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-stone-900 text-stone-300">
+                                枯れた(${plot.deadReason || '水切れ'})
+                            </span>
+                            <span class="text-[8px] text-stone-400 mt-0.5">タップで撤去</span>
+                        `;
+                    } else {
+                        const isDryWarning = secSinceWater >= DRY_WARNING_SEC;
+                        const waterRemain = Math.max(0, Math.ceil(WITHER_DEAD_SEC - secSinceWater));
+                        const sickRemain = plot.isSick ? Math.max(0, Math.ceil(SICK_DEAD_SEC - ((now - plot.sickAt) / 1000))) : 0;
+
+                        let displayIcon = crop.seedIcon;
+                        if (isReady) displayIcon = crop.icon;
+                        else if (progress >= 50) displayIcon = crop.sproutIcon;
+
+                        // 土の色を乾燥状態に応じて変化
+                        const soilBg = isDryWarning ? 'bg-amber-600/80 border-amber-800' : 'bg-amber-900/90 border-amber-950';
+                        const alertRing = plot.isSick ? 'ring-2 ring-purple-500 animate-pulse' : (isDryWarning ? 'ring-2 ring-orange-400' : '');
+
+                        cell.className = `farm-plot aspect-square rounded-2xl ${soilBg} ${alertRing} border-b-4 shadow-md flex flex-col items-center justify-center relative overflow-hidden p-1.5`;
+
+                        cell.innerHTML = `
+                            <!-- 状態バッジ（右上：病気/水切れ警告） -->
+                            <div class="absolute top-1 right-1 flex gap-0.5">
+                                ${plot.isSick ? `<span class="bg-purple-600 text-white text-[9px] px-1 rounded font-bold animate-bounce" title="病気発生！薬剤を散布しよう">🦠${sickRemain}s</span>` : ''}
+                                ${isDryWarning ? `<span class="bg-orange-500 text-white text-[9px] px-1 rounded font-bold" title="水切れ危険！">🔥${waterRemain}s</span>` : `<span class="text-[10px] text-sky-300"><i class="fas fa-tint"></i></span>`}
                             </div>
-                        ` : ''}
-                    `;
+
+                            <span class="text-2xl sm:text-3xl mt-1 mb-0.5 ${isReady ? 'animate-bounce-slow drop-shadow-md' : ''}">${displayIcon}</span>
+                            <span class="text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
+                                plot.isSick ? 'bg-purple-600 text-white' :
+                                isReady ? 'bg-amber-400 text-amber-950 shadow' : 'bg-black/40 text-white'
+                            }">
+                                ${plot.isSick ? '病気!薬剤を' : (isReady ? '収穫OK!' : `${progress}%`)}
+                            </span>
+                            ${!isReady ? `
+                                <div class="w-4/5 h-1 bg-black/40 rounded-full mt-1 overflow-hidden">
+                                    <div class="h-full ${plot.isSick ? 'bg-purple-400' : 'bg-emerald-400'} transition-all duration-300" style="width: ${progress}%"></div>
+                                </div>
+                            ` : ''}
+                        `;
+                    }
                 }
 
                 cell.onclick = () => handlePlotClick(index);
                 grid.appendChild(cell);
             });
+
+            if (stateChanged) {
+                triggerAutoSave();
+            }
         }
 
         // 畑マスをクリックした時のアクション
@@ -659,10 +216,13 @@
             const plot = gameState.plots[index];
             const now = Date.now();
 
+            // 1. 空き地の場合：種を植える
             if (!plot) {
-                // 種を植える
                 const crop = CROPS[selectedTool];
-                if (!crop) return;
+                if (!crop) {
+                    showToast('先に植える「野菜の種」を選択してください🌱', 'info');
+                    return;
+                }
 
                 if (gameState.coins < crop.cost) {
                     showToast('コインが足りません！野菜を収穫・出荷しよう', 'warning');
@@ -673,300 +233,118 @@
                 gameState.plots[index] = {
                     cropId: crop.id,
                     plantedAt: now,
-                    watered: false
+                    lastWateredAt: now,
+                    isSick: false,
+                    sickAt: null,
+                    isDead: false
                 };
                 updateStatsUI();
                 renderFarmGrid();
                 triggerAutoSave();
-            } else {
-                const crop = CROPS[plot.cropId];
-                const speedMultiplier = plot.watered ? 1.5 : 1.0;
-                const elapsedSec = ((now - plot.plantedAt) / 1000) * speedMultiplier;
-
-                if (elapsedSec >= crop.growTime) {
-                    // 収穫する！
-                    gameState.plots[index] = null;
-                    gameState.coins += crop.sellPrice;
-                    gameState.ecoPoints += crop.ecoPoint;
-                    gameState.totalHarvested += 1;
-                    gameState.inventory[crop.id] = (gameState.inventory[crop.id] || 0) + 1;
-
-                    showToast(`${crop.name}を収穫！ +${crop.sellPrice}コイン / +${crop.ecoPoint}エコP`, 'success');
-                    updateAllUI();
-                    triggerAutoSave();
-                } else if (!plot.watered) {
-                    // 水やり（成長速度アップ）
-                    plot.watered = true;
-                    // 水やり時点までの経過時間を保持しつつ、残り時間を短縮するためplantedAtを調整
-                    const actualElapsed = (now - plot.plantedAt) / 1000;
-                    plot.plantedAt = now - (actualElapsed / 1.5) * 1000;
-                    
-                    showToast('水をあげました！成長スピードが1.5倍になります💧', 'info');
-                    renderFarmGrid();
-                    triggerAutoSave();
-                } else {
-                    const remain = Math.ceil((crop.growTime - elapsedSec) / 1.5);
-                    showToast(`すくすく成長中！収穫まであと約${remain}秒`, 'info');
-                }
-            }
-        }
-
-        // ==========================================
-        // 直売所＆地域課題解決クエスト
-        // ==========================================
-        function renderMarket() {
-            // 在庫表示
-            const invContainer = document.getElementById('inventory-list');
-            invContainer.innerHTML = '';
-            Object.values(CROPS).forEach(crop => {
-                const count = gameState.inventory[crop.id] || 0;
-                const badge = document.createElement('div');
-                badge.className = 'bg-white px-3 py-1.5 rounded-xl border border-emerald-200 text-xs font-bold flex items-center gap-1.5 shadow-sm';
-                badge.innerHTML = `<span>${crop.icon}</span><span>${crop.name}:</span><span class="text-emerald-700 text-sm">${count}個</span>`;
-                invContainer.appendChild(badge);
-            });
-
-            // クエスト一覧
-            const questContainer = document.getElementById('quest-list');
-            questContainer.innerHTML = '';
-            QUESTS.forEach(q => {
-                let canComplete = true;
-                const reqBadges = Object.entries(q.req).map(([cropId, reqCount]) => {
-                    const currentCount = gameState.inventory[cropId] || 0;
-                    if (currentCount < reqCount) canComplete = false;
-                    const crop = CROPS[cropId];
-                    return `<span class="px-2 py-0.5 rounded-lg text-xs font-bold ${currentCount >= reqCount ? 'bg-emerald-100 text-emerald-800' : 'bg-red-50 text-red-600'}">
-                        ${crop.icon}${crop.name} ${currentCount}/${reqCount}
-                    </span>`;
-                }).join('');
-
-                const card = document.createElement('div');
-                card.className = 'p-4 rounded-2xl border border-gray-200 bg-gray-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3';
-                card.innerHTML = `
-                    <div>
-                        <h3 class="font-bold text-sm text-gray-800">${q.title}</h3>
-                        <p class="text-xs text-gray-500 mt-0.5 mb-2">${q.desc}</p>
-                        <div class="flex flex-wrap gap-1.5">${reqBadges}</div>
-                    </div>
-                    <div class="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 border-t sm:border-t-0 pt-2 sm:pt-0 border-gray-200">
-                        <div class="text-xs font-bold text-right">
-                            <span class="text-amber-600 mr-2"><i class="fas fa-coins"></i> +${q.rewardCoins}</span>
-                            <span class="text-emerald-600"><i class="fas fa-leaf"></i> +${q.rewardEco}P</span>
-                        </div>
-                        <button onclick="completeQuest('${q.id}')" ${!canComplete ? 'disabled' : ''} class="px-4 py-2 rounded-xl text-xs font-bold transition shadow-sm ${
-                            canComplete 
-                            ? 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer active:scale-95' 
-                            : 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                        }">
-                            出荷して貢献する
-                        </button>
-                    </div>
-                `;
-                questContainer.appendChild(card);
-            });
-        }
-
-        window.completeQuest = function(questId) {
-            const quest = QUESTS.find(q => q.id === questId);
-            if (!quest) return;
-
-            // 在庫チェック
-            for (const [cropId, reqCount] of Object.entries(quest.req)) {
-                if ((gameState.inventory[cropId] || 0) < reqCount) {
-                    showToast('野菜が足りません！畑で育てて収穫しよう', 'warning');
-                    return;
-                }
-            }
-
-            // 在庫消費＆報酬付与
-            for (const [cropId, reqCount] of Object.entries(quest.req)) {
-                gameState.inventory[cropId] -= reqCount;
-            }
-            gameState.coins += quest.rewardCoins;
-            gameState.ecoPoints += quest.rewardEco;
-
-            showToast(`「${quest.title}」を達成！地域の課題解決に貢献しました！`, 'success');
-            updateAllUI();
-            triggerAutoSave();
-        };
-
-        // ==========================================
-        // ランキング機能（他ユーザーデータの表示）
-        // ==========================================
-        window.loadRanking = async function() {
-            const listEl = document.getElementById('ranking-list');
-            listEl.innerHTML = '<div class="text-center py-8 text-gray-400 text-sm"><i class="fas fa-spinner fa-spin mr-2"></i> ランキングを読み込み中...</div>';
-
-            try {
-                const q = collection(db, APP_COLLECTION_ROOT, 'public', 'rankings');
-                const querySnapshot = await getDocs(q);
-                const players = [];
-                querySnapshot.forEach((doc) => {
-                    players.push(doc.data());
-                });
-
-                // エコポイント順にソート（JavaScript側でソート）
-                players.sort((a, b) => (b.ecoPoints || 0) - (a.ecoPoints || 0));
-
-                if (players.length === 0) {
-                    listEl.innerHTML = '<div class="text-center py-8 text-gray-400 text-sm">まだランキングデータがありません。ログインして最初のファーマーになろう！</div>';
-                    return;
-                }
-
-                listEl.innerHTML = '';
-                players.slice(0, 30).forEach((p, idx) => {
-                    const isMe = currentUser && p.uid === currentUser.uid;
-                    const rankBadge = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `<span class="text-gray-500 font-bold text-sm">${idx + 1}</span>`;
-                    
-                    const item = document.createElement('div');
-                    item.className = `p-3 rounded-2xl border flex items-center justify-between gap-3 ${
-                        isMe ? 'bg-emerald-50 border-emerald-400 shadow-sm' : 'bg-white border-gray-100'
-                    }`;
-                    item.innerHTML = `
-                        <div class="flex items-center gap-3 min-w-0">
-                            <div class="w-7 text-center text-lg shrink-0">${rankBadge}</div>
-                            <img src="${p.photoURL || 'https://placehold.co/80x80/10b981/ffffff?text=Farm'}" alt="icon" class="w-9 h-9 rounded-full border border-gray-200 shrink-0">
-                            <div class="min-w-0">
-                                <div class="flex items-center gap-1.5">
-                                    <p class="font-bold text-sm text-gray-800 truncate">${escapeHTML(p.farmName || '名無しの農園')}</p>
-                                    ${isMe ? '<span class="text-[10px] bg-emerald-600 text-white px-1.5 py-0.5 rounded font-bold shrink-0">あなた</span>' : ''}
-                                </div>
-                                <p class="text-[11px] text-gray-500 truncate">${escapeHTML(p.memo || 'エコ農業実践中！')}</p>
-                            </div>
-                        </div>
-                        <div class="text-right shrink-0">
-                            <div class="font-black text-emerald-600 text-sm sm:text-base"><i class="fas fa-leaf text-xs"></i> ${p.ecoPoints || 0} P</div>
-                            <div class="text-[10px] text-gray-400">収穫数: ${p.totalHarvested || 0}</div>
-                        </div>
-                    `;
-                    listEl.appendChild(item);
-                });
-            } catch (error) {
-                console.error("Ranking Error:", error);
-                listEl.innerHTML = '<div class="text-center py-6 text-red-500 text-xs">ランキングの取得に失敗しました。Firestoreのセキュリティルールをご確認ください。</div>';
-            }
-        };
-
-        // ==========================================
-        // データ編集・削除機能
-        // ==========================================
-        document.getElementById('edit-profile-btn').onclick = async () => {
-            const newName = await showModal({
-                title: '農園名の変更',
-                message: '新しい農園名を入力してください（ランキングにも表示されます）',
-                showInput: true,
-                defaultValue: gameState.farmName,
-                confirmText: '保存する'
-            });
-            if (newName && newName.trim()) {
-                gameState.farmName = newName.trim().slice(0, 20);
-                updateAllUI();
-                await saveUserDataToCloud();
-                showToast('農園名を更新しました！', 'success');
-            }
-        };
-
-        window.saveFarmNameFromSettings = async function() {
-            const val = document.getElementById('settings-farm-input').value.trim();
-            if (!val) {
-                showToast('農園名を入力してください', 'warning');
                 return;
             }
-            gameState.farmName = val.slice(0, 20);
-            updateAllUI();
-            await saveUserDataToCloud();
-            showToast('農園名をクラウドに保存しました！', 'success');
-        };
 
-        window.saveMemoFromSettings = async function() {
-            const val = document.getElementById('settings-memo-input').value.trim();
-            gameState.memo = val.slice(0, 40);
-            updateAllUI();
-            await saveUserDataToCloud();
-            showToast('一言メモを保存しました！', 'success');
-        };
+            // 2. 枯れている場合：撤去する
+            if (plot.isDead) {
+                gameState.plots[index] = null;
+                showToast('枯れた作物を片付けました🧹 次は水やりと病気ケアに気をつけよう！', 'info');
+                renderFarmGrid();
+                triggerAutoSave();
+                return;
+            }
 
-        window.confirmDeleteData = async function() {
-            if (!currentUser) return;
-            const ok = await showModal({
-                title: 'データの完全削除',
-                message: '本当にクラウド上のセーブデータとランキング記録を削除しますか？この操作は取り消せません。',
-                confirmText: '削除して初期化',
-                isDanger: true
-            });
+            const crop = CROPS[plot.cropId];
+            const elapsedSec = (now - plot.plantedAt) / 1000;
 
-            if (ok) {
-                try {
-                    const userDocRef = doc(db, APP_COLLECTION_ROOT, 'users', 'profiles', currentUser.uid);
-                    const publicDocRef = doc(db, APP_COLLECTION_ROOT, 'public', 'rankings', currentUser.uid);
-                    await deleteDoc(userDocRef);
-                    await deleteDoc(publicDocRef);
-
-                    gameState = getDefaultState();
-                    gameState.farmName = (currentUser.displayName ? currentUser.displayName.slice(0, 12) : 'ゲスト') + 'の農園';
-                    await saveUserDataToCloud();
-                    updateAllUI();
-                    showToast('データを削除し、新しい農園でスタートしました', 'info');
-                } catch (error) {
-                    console.error("Delete Error:", error);
-                    showToast('削除中にエラーが発生しました', 'error');
+            // 3. 病気の場合：薬剤散布を優先（または薬剤ツール選択時）
+            if (plot.isSick) {
+                if (selectedTool === 'medicine' || elapsedSec < crop.growTime) {
+                    const medCost = 5;
+                    if (gameState.coins < medCost) {
+                        showToast('エコ薬剤の費用（5コイン）が足りません！', 'warning');
+                        return;
+                    }
+                    gameState.coins -= medCost;
+                    plot.isSick = false;
+                    plot.sickAt = null;
+                    plot.lastWateredAt = now; // 治療と同時に潤いも回復
+                    showToast(`エコ薬剤を散布して${crop.name}の病気を治しました！🧴✨`, 'success');
+                    updateStatsUI();
+                    renderFarmGrid();
+                    triggerAutoSave();
+                    return;
                 }
             }
-        };
 
-        // ==========================================
-        // タブ切り替え＆全体UI更新
-        // ==========================================
-        window.switchTab = function(tabName) {
-            const tabs = ['farm', 'market', 'ranking', 'settings'];
-            tabs.forEach(t => {
-                const view = document.getElementById(`view-${t}`);
-                const btn = document.getElementById(`tab-${t}`);
-                if (t === tabName) {
-                    view.classList.remove('hidden');
-                    view.classList.add('flex');
-                    btn.className = 'flex-1 py-2.5 rounded-xl font-bold text-xs sm:text-sm bg-emerald-600 text-white shadow transition flex items-center justify-center gap-1.5';
-                } else {
-                    view.classList.add('hidden');
-                    view.classList.remove('flex');
-                    btn.className = 'flex-1 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-gray-600 hover:bg-emerald-50 transition flex items-center justify-center gap-1.5';
-                }
-            });
-
-            if (tabName === 'market') renderMarket();
-            if (tabName === 'ranking') loadRanking();
-        };
-
-        function updateStatsUI() {
-            document.getElementById('stat-coins').textContent = gameState.coins;
-            document.getElementById('stat-eco').textContent = gameState.ecoPoints;
-            document.getElementById('stat-harvested').textContent = gameState.totalHarvested;
-            document.getElementById('display-farm-name').textContent = gameState.farmName;
-            document.getElementById('settings-farm-input').value = gameState.farmName;
-            document.getElementById('settings-memo-input').value = gameState.memo || '';
-            if (gameState.updatedAt) {
-                document.getElementById('settings-updated').textContent = new Date(gameState.updatedAt).toLocaleString('ja-JP');
+            // 4. 片付けツールが選択されている場合
+            if (selectedTool === 'shovel') {
+                gameState.plots[index] = null;
+                showToast('作物を片付けました🧹', 'info');
+                renderFarmGrid();
+                triggerAutoSave();
+                return;
             }
-        }
 
-        function updateAllUI() {
-            updateStatsUI();
-            renderSeedSelector();
+            // 5. 収穫可能な場合（健康かつ成長100%）
+            if (!plot.isSick && elapsedSec >= crop.growTime) {
+                gameState.plots[index] = null;
+                gameState.coins += crop.sellPrice;
+                gameState.ecoPoints += crop.ecoPoint;
+                gameState.totalHarvested += 1;
+                gameState.inventory[crop.id] = (gameState.inventory[crop.id] || 0) + 1;
+
+                showToast(`${crop.name}を収穫！ +${crop.sellPrice}コイン / +${crop.ecoPoint}エコP`, 'success');
+                updateAllUI();
+                triggerAutoSave();
+                return;
+            }
+
+            // 6. 成長途中の場合：水やりをして枯れるのを防ぐ＆成長促進
+            const secSinceWater = (now - (plot.lastWateredAt || plot.plantedAt)) / 1000;
+            plot.lastWateredAt = now;
+            // 水やりボーナスで成長を2秒分早める
+            plot.plantedAt -= 2000;
+
+            if (secSinceWater >= DRY_WARNING_SEC) {
+                showToast(`危ないところでした！${crop.name}に水をあげて復活しました💧`, 'success');
+            } else {
+                showToast(`${crop.name}に水をあげました💧（成長促進＆乾燥リセット）`, 'info');
+            }
             renderFarmGrid();
-            renderMarket();
+            triggerAutoSave();
         }
 
-        function escapeHTML(str) {
-            return String(str).replace(/[&<>"']/g, m => ({
-                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-            }[m]));
+        // ランダム病気発生チェック
+        function checkRandomDisease() {
+            const now = Date.now();
+            let infected = false;
+            gameState.plots.forEach(plot => {
+                if (plot && !plot.isDead && !plot.isSick) {
+                    const crop = CROPS[plot.cropId];
+                    const elapsedSec = (now - plot.plantedAt) / 1000;
+                    // 成長中（10%〜95%）の野菜に一定確率で病気発生
+                    if (elapsedSec > 3 && elapsedSec < crop.growTime * 0.95) {
+                        if (Math.random() < 0.04) {
+                            plot.isSick = true;
+                            plot.sickAt = now;
+                            infected = true;
+                        }
+                    }
+                }
+            });
+            if (infected) {
+                showToast('⚠️ 畑の野菜が病気になりました！「エコ薬剤散布」で治療してください！', 'warning');
+                renderFarmGrid();
+                triggerAutoSave();
+            }
         }
-
-        // 初期化とリアルタイム成長タイマー（1秒ごとに畑のゲージを更新）
+<!-- ... existing code ... -->
+        // 初期化とリアルタイム成長タイマー（1秒ごとに畑のゲージ・乾燥・病気を更新）
         window.onload = () => {
             document.getElementById('daily-tip').textContent = TIPS[Math.floor(Math.random() * TIPS.length)];
             updateAllUI();
             setInterval(() => {
+                checkRandomDisease();
                 renderFarmGrid();
             }, 1000);
         };
